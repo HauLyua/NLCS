@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DL-RootAnatomy — Phân tích giải phẫu mặt cắt ngang rễ cây</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css?v=5" />
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <h1 class="app-title">DL-RootAnatomy</h1>
+        <p class="app-subtitle">Phân tích giải phẫu mặt cắt ngang rễ cây bằng mô hình Faster R-CNN</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-container">
+    <!-- Thông báo lỗi hệ thống (backend / mô hình) -->
+    <div id="systemError" class="alert alert-error" style="display: none"></div>
+
+    <main class="main-layout">
+      <!-- Cột trái: Ảnh đầu vào & điều khiển -->
+      <aside class="sidebar-col">
+        <section class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">Ảnh mặt cắt đầu vào</h2>
+          </div>
+
+          <div class="panel-body">
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/bmp,image/tiff" hidden />
+
+            <!-- Khung chọn ảnh khi chưa có tệp -->
+            <div id="uploadPrompt" class="upload-box">
+              <svg class="upload-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <p class="upload-lead">Tải ảnh hiển vi mặt cắt ngang rễ</p>
+              <button type="button" id="btnChoose" class="btn-secondary">
+                Chọn tệp từ máy tính
+              </button>
+              <p class="hint">Định dạng JPG, PNG, BMP, TIF &middot; tối đa 32 MB</p>
+            </div>
+
+            <!-- Khung xem trước khi đã chọn ảnh -->
+            <div id="previewWrapper" class="preview-wrapper" style="display: none">
+              <div class="preview-stage">
+                <img id="previewImage" src="" alt="Ảnh xem trước" />
+              </div>
+              <div class="file-meta">
+                <div class="file-meta-info">
+                  <span id="fileName" class="meta-filename"></span>
+                  <span id="fileSize" class="meta-filesize"></span>
+                </div>
+                <button type="button" id="btnChangeFile" class="btn-link">Đổi ảnh</button>
+              </div>
+            </div>
+
+            <div id="validationError" class="alert alert-error" style="display: none"></div>
+
+            <div class="actions-group">
+              <button type="button" id="btnSubmit" class="btn-primary" disabled>
+                Phân tích ảnh
+              </button>
+              <button type="button" id="btnReset" class="btn-ghost" style="display: none">
+                Đặt lại
+              </button>
+            </div>
+
+            <div id="statusProcessing" class="status-processing" style="display: none">
+              <div class="spinner"></div>
+              <span>Đang nhận diện và tính toán chỉ số…</span>
+            </div>
+            <div id="statusError" class="alert alert-error" style="display: none"></div>
+
+            <!-- Danh sách ảnh mẫu -->
+            <div class="sample-section" id="sampleSection" style="display: none">
+              <div class="sample-header">
+                <span class="sample-label">Ảnh mẫu thử nghiệm</span>
+                <span class="sample-note">Thư mục testpic</span>
+              </div>
+              <div class="sample-list" id="sampleChips"></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Cột phải: Kết quả phân tích -->
+      <section class="content-col">
+        <!-- Trạng thái chưa phân tích -->
+        <div id="resultsEmpty" class="panel-card">
+          <div class="panel-header">
+            <h2 class="panel-title">Kết quả nhận diện &amp; đo đạc giải phẫu</h2>
+          </div>
+          <div class="empty-state-body">
+            <p class="empty-lead">Chưa có kết quả phân tích</p>
+            <p class="empty-desc">
+              Chọn ảnh mặt cắt ngang rễ cây ở khung bên trái hoặc chọn từ danh sách ảnh mẫu, sau đó bấm
+              <strong>Phân tích ảnh</strong> để xem kết quả nhận diện và các chỉ số định lượng.
+            </p>
+          </div>
+        </div>
+
+        <!-- Nội dung kết quả sau khi phân tích -->
+        <div id="resultsContent" class="results-stack" style="display: none">
+          <!-- Khối 1: Hình ảnh đánh dấu -->
+          <div class="panel-card">
+            <div class="panel-header panel-header-split">
+              <div>
+                <h2 class="panel-title">Ảnh nhận diện cấu trúc</h2>
+                <p id="resultImageMeta" class="panel-submeta"></p>
+              </div>
+              <button type="button" id="btnDownloadImage" class="btn-action" style="display: none">
+                Tải ảnh kết quả
+              </button>
+            </div>
+
+            <div class="output-image-wrapper">
+              <img id="outputAnnotatedImg" src="" alt="Ảnh kết quả đã đánh dấu" />
+            </div>
+
+            <div class="figure-caption">
+              <div class="legend-group">
+                <span class="legend-label">Chú giải:</span>
+                <span class="legend-item legend-root"><i></i>Rễ (Root)</span>
+                <span class="legend-item legend-stele"><i></i>Trung trụ (Stele)</span>
+                <span class="legend-item legend-lm"><i></i>Mạch gỗ muộn (LM)</span>
+              </div>
+              <span id="detectionSummary" class="caption-summary"></span>
+            </div>
+          </div>
+
+          <!-- Khối 2: 5 chỉ số giải phẫu chính -->
+          <div class="panel-card">
+            <div class="panel-header panel-header-split">
+              <h3 class="panel-title">Chỉ số giải phẫu chính</h3>
+              <span class="panel-submeta">Đơn vị đo: px&sup2; / px / %</span>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-cell">
+                <span class="metric-abbr">Rễ</span>
+                <span class="metric-label">Diện tích rễ</span>
+                <strong class="metric-value" id="valRootArea">--</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-abbr">Trung trụ</span>
+                <span class="metric-label">Diện tích trung trụ</span>
+                <strong class="metric-value" id="valSteleArea">--</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-abbr">Tỉ lệ</span>
+                <span class="metric-label">Tỉ lệ diện tích trung trụ</span>
+                <strong class="metric-value" id="valAreaRatio">--</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-abbr">LMXNo</span>
+                <span class="metric-label">Số mạch gỗ muộn</span>
+                <strong class="metric-value" id="valLMXCount">--</strong>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-abbr">LMXD</span>
+                <span class="metric-label">ĐK TB mạch gỗ muộn</span>
+                <strong class="metric-value" id="valLMXD">--</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Khối 3: Bảng chi tiết từng vùng phát hiện -->
+          <div class="panel-card">
+            <div class="panel-header panel-header-split">
+              <h3 class="panel-title">Chi tiết các vùng phát hiện</h3>
+              <span id="detectionsCountMeta" class="panel-submeta"></span>
+            </div>
+
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="col-idx">STT</th>
+                    <th>Cấu trúc</th>
+                    <th class="num">Vị trí hộp (x1, y1 &ndash; x2, y2)</th>
+                    <th class="num">Kích thước (W &times; H)</th>
+                    <th class="num">Diện tích (px&sup2;)</th>
+                    <th class="num">Độ tin cậy</th>
+                  </tr>
+                </thead>
+                <tbody id="detectionsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Khối 4: Giải thích cấu trúc nhận diện & chỉ số định lượng -->
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3 class="panel-title">Cấu trúc nhận diện &amp; giải thích chỉ số định lượng</h3>
+            </div>
+            <div class="panel-body">
+              <div class="reference-grid">
+                <div class="ref-col">
+                  <h4 class="ref-heading">Cấu trúc nhận diện tự động</h4>
+                  <ul class="ref-list">
+                    <li>
+                      <span class="swatch swatch-root"></span>
+                      <div>
+                        <strong>Rễ (Root)</strong>
+                        <p>Đường bao toàn bộ tiết diện mặt cắt ngang của rễ.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="swatch swatch-stele"></span>
+                      <div>
+                        <strong>Trung trụ (Stele)</strong>
+                        <p>Vùng trụ dẫn trung tâm nằm phía trong lớp nội bì.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span class="swatch swatch-lm"></span>
+                      <div>
+                        <strong>Mạch gỗ muộn (Late Metaxylem)</strong>
+                        <p>Các mạch dẫn kích thước lớn phân bố bên trong trung trụ.</p>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="ref-col">
+                  <h4 class="ref-heading">Các chỉ số định lượng đầu ra</h4>
+                  <dl class="ref-defs">
+                    <div>
+                      <dt>Diện tích rễ &amp; trung trụ</dt>
+                      <dd>Diện tích vùng mặt cắt của rễ và trung trụ tính theo px&sup2;.</dd>
+                    </div>
+                    <div>
+                      <dt>Tỉ lệ diện tích trung trụ</dt>
+                      <dd>Tỉ lệ phần trăm diện tích trung trụ so với diện tích toàn bộ rễ (%).</dd>
+                    </div>
+                    <div>
+                      <dt>LMXNo &amp; LMXD</dt>
+                      <dd>Tổng số mạch gỗ muộn phát hiện được và đường kính trung bình (px).</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>DL-RootAnatomy &mdash; Hệ thống phân tích ảnh giải phẫu rễ cây</span>
+      <span>Faster R-CNN VGG-16 &middot; 2026</span>
+    </footer>
+  </div>
+
+  <script src="/static/js/app.js?v=4"></script>
+</body>
+
+</html>
